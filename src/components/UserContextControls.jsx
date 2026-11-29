@@ -1,44 +1,15 @@
 import React from "react";
 import { Users, HeartPulse, Zap, Baby, Check, Sparkles, Navigation } from "lucide-react";
+import { HEALTH_PROFILES, ACTIVITY_PRESETS } from "../constants/airQualityConstants";
 
-export const HEALTH_PROFILES = [
-  {
-    id: "General Public",
-    label: "General Public",
-    subtitle: "Healthy adults, normal routine",
-    icon: Users,
-    badge: "Standard",
-  },
-  {
-    id: "Asthma / Sensitive",
-    label: "Asthma / Sensitive",
-    subtitle: "Respiratory / cardiac sensitivity",
-    icon: HeartPulse,
-    badge: "High Risk",
-  },
-  {
-    id: "Outdoor Runner",
-    label: "Outdoor Runner",
-    subtitle: "High-ventilation athletes & cyclists",
-    icon: Zap,
-    badge: "High Intake",
-  },
-  {
-    id: "Elderly / Kids",
-    label: "Elderly / Kids",
-    subtitle: "Developing lungs, seniors 65+",
-    icon: Baby,
-    badge: "Vulnerable",
-  },
-];
+const PROFILE_ICON_MAP = {
+  Users,
+  HeartPulse,
+  Zap,
+  Baby,
+};
 
-export const ACTIVITY_PRESETS = [
-  "Morning jog at 7 AM",
-  "Two-wheeler commute",
-  "Evening walk at 6 PM",
-  "School transit for kids",
-  "Outdoor sports",
-];
+export { HEALTH_PROFILES, ACTIVITY_PRESETS };
 
 export default function UserContextControls({
   selectedProfile,
@@ -68,7 +39,7 @@ export default function UserContextControls({
       {/* 4 Health Profile buttons */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Select Health Profile">
         {HEALTH_PROFILES.map((profile) => {
-          const Icon = profile.icon;
+          const Icon = PROFILE_ICON_MAP[profile.iconName] || Users;
           const isSelected = selectedProfile === profile.id;
           return (
             <button

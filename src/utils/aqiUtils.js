@@ -105,7 +105,7 @@ export const AQI_LEVELS = [
  * @returns {typeof AQI_LEVELS[0]} Complete category metadata object including label, color, badges, and health advice.
  */
 export function getAqiCategory(aqiValue) {
-  if (aqiValue == null || isNaN(aqiValue)) {
+  if (aqiValue == null || isNaN(aqiValue) || Number(aqiValue) < 0) {
     return AQI_LEVELS[0];
   }
   const val = Math.round(aqiValue);

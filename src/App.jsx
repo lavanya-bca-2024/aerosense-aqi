@@ -8,9 +8,14 @@ import TabbedAnalytics from "./components/TabbedAnalytics";
 import BreezyChatbot from "./components/BreezyChatbot";
 import ApiKeyModal from "./components/ApiKeyModal";
 import AnimatedBackground from "./components/AnimatedBackground";
-import { DEFAULT_CITY, fetchAirQualityData } from "./services/openMeteo";
+import { fetchAirQualityData } from "./services/openMeteo";
 import { generateAirQualityAdvice, hasGeminiApiKey } from "./services/gemini";
-import { getAqiCategory } from "./utils/aqiUtils";
+import {
+  DEFAULT_CITY,
+  DEFAULT_HEALTH_PROFILE,
+  DEFAULT_ACTIVITY,
+  createFallbackAdvice,
+} from "./constants/airQualityConstants";
 import { AlertTriangle, RefreshCw, Leaf } from "lucide-react";
 
 export default function App() {
@@ -20,8 +25,8 @@ export default function App() {
   const [airError, setAirError] = useState(null);
 
   // User Context state
-  const [healthProfile, setHealthProfile] = useState("General Public");
-  const [activity, setActivity] = useState("Morning jog at 7 AM");
+  const [healthProfile, setHealthProfile] = useState(DEFAULT_HEALTH_PROFILE);
+  const [activity, setActivity] = useState(DEFAULT_ACTIVITY);
 
   // Gemini AI state
   const [advice, setAdvice] = useState(null);
@@ -57,32 +62,7 @@ export default function App() {
 
       if (!hasGeminiApiKey()) {
         const aqi = data.metrics?.us_aqi || 0;
-        const category = getAqiCategory(aqi);
-        setAdvice({
-          verdict: category.verdict,
-          verdictReason: `Current air is ${category.label.toLowerCase()} for your routine.`,
-          riskLevel: category.label,
-          tips: [
-            {
-              category: "mask",
-              title: "Mask",
-              action: aqi > 100 ? "Wear N95 Mask" : "Mask Optional",
-              detail: aqi > 100 ? "Filters fine soot particles in traffic." : "Air quality poses minimal inhalation risk.",
-            },
-            {
-              category: "window",
-              title: "Best Time",
-              action: "Midday 12–3 PM",
-              detail: "Avoid morning temperature inversions trapping exhaust.",
-            },
-            {
-              category: "indoor",
-              title: "Indoor Air",
-              action: "Run HEPA Purifier",
-              detail: "Keep street windows sealed and wet mop.",
-            },
-          ],
-        });
+        setAdvice(createFallbackAdvice(aqi));
         return;
       }
 
@@ -98,31 +78,12 @@ export default function App() {
       } catch (err) {
         console.error("Gemini advice error:", err);
         const aqi = data.metrics?.us_aqi || 0;
-        const category = getAqiCategory(aqi);
-        setAdvice({
-          verdict: category.verdict,
-          verdictReason: `Air quality is ${category.label.toLowerCase()} for your health profile.`,
-          tips: [
-            {
-              category: "mask",
-              title: "Mask",
-              action: aqi > 100 ? "Wear N95 Mask" : "Mask Optional",
-              detail: "Filters microscopic traffic combustion soot.",
-            },
-            {
-              category: "window",
-              title: "Best Time",
-              action: "Midday 12–3 PM",
-              detail: "Avoid morning peak traffic hours.",
-            },
-            {
-              category: "indoor",
-              title: "Indoor Air",
-              action: "Recirculate Air",
-              detail: "Keep street windows closed during traffic.",
-            },
-          ],
-        });
+        setAdvice(
+          createFallbackAdvice(
+            aqi,
+            `Air quality check completed for ${profile.toLowerCase()}.`
+          )
+        );
       } finally {
         setIsLoadingAdvice(false);
       }

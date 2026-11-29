@@ -6,6 +6,7 @@ import {
   Key
 } from "lucide-react";
 import { sendFollowUpChatMessage, hasGeminiApiKey } from "../services/gemini";
+import { BREEZY_QUICK_QUESTIONS } from "../constants/airQualityConstants";
 
 // Cute Custom Leaf Mascot SVG for Breezy
 export function BreezyMascot({ className = "w-6 h-6", isWaving = false }) {
@@ -169,13 +170,6 @@ export default function BreezyChatbot({
     }
   };
 
-  const sampleQuestions = [
-    "Need an N95 today?",
-    "Best time for my jog?",
-    "Can I open windows tonight?",
-    "Safe for kids outside?",
-  ];
-
   return (
     <>
       {/* Floating Trigger Button (Bottom Right) */}
@@ -312,7 +306,7 @@ export default function BreezyChatbot({
 
           {/* Quick Questions Chips */}
           <div className="px-3 py-1.5 bg-white border-t border-emerald-50 flex items-center gap-1 overflow-x-auto scrollbar-none" role="group" aria-label="Suggested questions">
-            {sampleQuestions.map((q, i) => (
+            {BREEZY_QUICK_QUESTIONS.map((q, i) => (
               <button
                 key={i}
                 type="button"
