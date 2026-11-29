@@ -9,6 +9,17 @@ const FALLBACK_MODELS = [
 ];
 
 /**
+ * Sanitizes text strings before injecting into LLM prompts
+ */
+export function sanitizeTextInput(input, maxLength = 200) {
+  if (typeof input !== "string") return "";
+  return input
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
  * Retrieves the Gemini API key from environment variable or localStorage fallback
  */
 export function getGeminiApiKey() {
@@ -110,6 +121,9 @@ export async function generateAirQualityAdvice({
   healthProfile,
   activity,
 }) {
+  const cleanProfile = sanitizeTextInput(healthProfile, 50) || "General Public";
+  const cleanActivity = sanitizeTextInput(activity, 150) || "Daily routine";
+
   const aqi = currentData?.metrics?.us_aqi ?? "Unknown";
   const pm25 = currentData?.metrics?.pm2_5 ?? "Unknown";
   const pm10 = currentData?.metrics?.pm10 ?? "Unknown";
@@ -117,20 +131,20 @@ export async function generateAirQualityAdvice({
   const o3 = currentData?.metrics?.ozone ?? "Unknown";
 
   // Check sessionStorage cache first
-  const cacheKey = `aerosense_adv_${encodeURIComponent(city?.name || "city")}_${healthProfile}_${activity}_${Math.round(aqi || 0)}`;
+  const cacheKey = `aerosense_adv_${encodeURIComponent(city?.name || "city")}_${cleanProfile}_${cleanActivity}_${Math.round(aqi || 0)}`;
   const cached = getCachedAdvice(cacheKey);
   if (cached) {
     return cached;
   }
 
   const genAI = getGenAIClient();
-  const locationStr = `${city?.name || "City"}, ${city?.country || "India"}`;
+  const locationStr = `${sanitizeTextInput(city?.name, 60) || "City"}, ${sanitizeTextInput(city?.country, 40) || "India"}`;
 
   const prompt = `
 You are AeroSense AI. Analyze live air quality for ${locationStr}:
 AQI: ${aqi}, PM2.5: ${pm25} µg/m³, PM10: ${pm10} µg/m³, NO2: ${no2} µg/m³, O3: ${o3} µg/m³.
-User Profile: ${healthProfile}.
-Activity: ${activity || "Daily routine"}.
+User Profile: ${cleanProfile}.
+Activity: ${cleanActivity}.
 
 STRICT FORMAT RULES:
 1. "verdict": "Safe" | "Caution" | "Avoid".
@@ -199,7 +213,7 @@ JSON Schema:
 
 /**
  * Conducts warm, casual, ultra-short follow-up chat with Breezy
- * Cascades through active fallback models ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.1-flash-lite-preview']
+ * Cascades through active fallback models with sanitized user input
  */
 export async function sendFollowUpChatMessage({
   chatHistory = [],
@@ -209,12 +223,22 @@ export async function sendFollowUpChatMessage({
   healthProfile,
   activity,
 }) {
+  const cleanUserMessage = sanitizeTextInput(userMessage, 400);
+  if (!cleanUserMessage) {
+    throw new Error("Message cannot be empty.");
+  }
+
+  const cleanProfile = sanitizeTextInput(healthProfile, 50) || "General Public";
+  const cleanActivity = sanitizeTextInput(activity, 150) || "Daily routine";
+  const cleanCity = sanitizeTextInput(city?.name, 60) || "your city";
+  const cleanCountry = sanitizeTextInput(city?.country, 40) || "India";
+
   const genAI = getGenAIClient();
 
   const systemInstruction = `You are Breezy, a friendly buddy checking Indian city air quality.
-Current Location: ${city?.name || "the city"}, ${city?.country || "India"}.
+Current Location: ${cleanCity}, ${cleanCountry}.
 Live Data: US AQI ${currentData?.metrics?.us_aqi}, PM2.5 ${currentData?.metrics?.pm2_5} µg/m³.
-User: ${healthProfile} planning "${activity}".
+User: ${cleanProfile} planning "${cleanActivity}".
 
 STRICT RULES:
 1. Talk like a warm, caring friend.
@@ -236,14 +260,13 @@ STRICT RULES:
       if (role === expectedRole) {
         validHistory.push({
           role,
-          parts: [{ text: msg.content.trim() }],
+          parts: [{ text: sanitizeTextInput(msg.content, 500) }],
         });
         expectedRole = role === "user" ? "model" : "user";
       }
     }
   }
 
-  // If the last item in validHistory is already userMessage, pop it so chat.sendMessage passes it as the active turn.
   if (validHistory.length > 0 && validHistory[validHistory.length - 1].role === "user") {
     validHistory.pop();
   }
@@ -261,7 +284,7 @@ STRICT RULES:
         history: validHistory,
       });
 
-      const result = await chat.sendMessage(userMessage);
+      const result = await chat.sendMessage(cleanUserMessage);
       return result.response.text();
     } catch (err) {
       console.warn(`Model ${modelName} chat attempt failed, trying fallback:`, err.message);

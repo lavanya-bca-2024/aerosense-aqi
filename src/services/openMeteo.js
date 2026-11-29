@@ -1,6 +1,7 @@
 /**
  * Open-Meteo Air Quality & Geocoding Service
  * Free, no API key required
+ * Includes AbortController request cancellation and input sanitization
  */
 
 export const POPULAR_INDIAN_CITIES = [
@@ -88,18 +89,51 @@ export const POPULAR_INDIAN_CITIES = [
 
 export const DEFAULT_CITY = POPULAR_INDIAN_CITIES[0]; // Bengaluru
 
+// Internal AbortControllers for managing in-flight requests cleanly
+let activeSearchController = null;
+let activeAirDataController = null;
+let activeGeocodeController = null;
+
 /**
- * Search cities using Open-Meteo Geocoding API
+ * Sanitizes input strings by trimming, stripping control characters, and capping length
  */
-export async function searchCities(query) {
-  if (!query || query.trim().length < 2) return [];
+export function sanitizeInput(input, maxLength = 100) {
+  if (typeof input !== "string") return "";
+  return input
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, "")
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
+ * Validates and clamps coordinate numbers
+ */
+function sanitizeCoordinate(coord, min, max) {
+  const num = Number(coord);
+  if (isNaN(num)) return null;
+  return Math.max(min, Math.min(max, num));
+}
+
+/**
+ * Search cities using Open-Meteo Geocoding API with AbortController cancellation
+ */
+export async function searchCities(query, externalSignal = null) {
+  const cleanQuery = sanitizeInput(query, 80);
+  if (!cleanQuery || cleanQuery.length < 2) return [];
+
+  // Cancel prior active search request
+  if (activeSearchController) {
+    activeSearchController.abort();
+  }
+  activeSearchController = new AbortController();
+  const signal = externalSignal || activeSearchController.signal;
 
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-    query.trim()
+    cleanQuery
   )}&count=10&language=en&format=json`;
 
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal });
     if (!res.ok) throw new Error(`Geocoding HTTP error: ${res.status}`);
     const data = await res.json();
     if (!data.results || !data.results.length) return [];
@@ -122,18 +156,39 @@ export async function searchCities(query) {
       return 0;
     });
   } catch (error) {
+    if (error.name === "AbortError") {
+      // Clean cancellation, not an error
+      return [];
+    }
     console.error("Failed to search cities:", error);
     return [];
+  } finally {
+    if (activeSearchController?.signal === signal) {
+      activeSearchController = null;
+    }
   }
 }
 
 /**
- * Reverse geocode latitude and longitude to get town/city and state name
+ * Reverse geocode latitude and longitude with request cancellation
  */
-export async function reverseGeocode(latitude, longitude) {
+export async function reverseGeocode(latitude, longitude, externalSignal = null) {
+  const validLat = sanitizeCoordinate(latitude, -90, 90);
+  const validLon = sanitizeCoordinate(longitude, -180, 180);
+  if (validLat == null || validLon == null) {
+    throw new Error("Invalid geographic coordinates");
+  }
+
+  if (activeGeocodeController) {
+    activeGeocodeController.abort();
+  }
+  activeGeocodeController = new AbortController();
+  const signal = externalSignal || activeGeocodeController.signal;
+
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&zoom=10`;
+    const url = `https://nominatim.openstreetmap.org/reverse?lat=${validLat}&lon=${validLon}&format=json&zoom=10`;
     const res = await fetch(url, {
+      signal,
       headers: {
         "Accept-Language": "en",
       },
@@ -145,110 +200,141 @@ export async function reverseGeocode(latitude, longitude) {
     const admin1 = addr.state || "";
     const country = addr.country || "India";
     return {
-      id: `gps-${latitude.toFixed(4)}-${longitude.toFixed(4)}`,
+      id: `gps-${validLat.toFixed(4)}-${validLon.toFixed(4)}`,
       name,
       admin1,
       country,
-      latitude,
-      longitude,
+      latitude: validLat,
+      longitude: validLon,
       timezone: "auto",
       isCurrentLocation: true,
       isIndia: addr.country_code?.toUpperCase() === "IN",
     };
   } catch (err) {
+    if (err.name === "AbortError") {
+      return null;
+    }
     console.warn("Reverse geocode fallback:", err);
     return {
-      id: `gps-${latitude.toFixed(4)}-${longitude.toFixed(4)}`,
+      id: `gps-${validLat.toFixed(4)}-${validLon.toFixed(4)}`,
       name: "Detected Location",
       admin1: "",
       country: "India",
-      latitude,
-      longitude,
+      latitude: validLat,
+      longitude: validLon,
       timezone: "auto",
       isCurrentLocation: true,
       isIndia: true,
     };
+  } finally {
+    if (activeGeocodeController?.signal === signal) {
+      activeGeocodeController = null;
+    }
   }
 }
 
 /**
- * Fetch Live Air Quality data and 24-hour trends from Open-Meteo Air Quality API
+ * Fetch Live Air Quality data and 24-hour trends with AbortController cancellation
  */
-export async function fetchAirQualityData(latitude, longitude, timezone = "auto") {
-  const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}&current=us_aqi,european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,sulphur_dioxide&hourly=us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide&past_days=1&forecast_days=2&timezone=${encodeURIComponent(
+export async function fetchAirQualityData(latitude, longitude, timezone = "auto", externalSignal = null) {
+  const validLat = sanitizeCoordinate(latitude, -90, 90);
+  const validLon = sanitizeCoordinate(longitude, -180, 180);
+  if (validLat == null || validLon == null) {
+    throw new Error("Invalid coordinates for air quality query");
+  }
+
+  // Cancel prior pending air data request so rapid clicks cancel cleanly
+  if (activeAirDataController) {
+    activeAirDataController.abort();
+  }
+  activeAirDataController = new AbortController();
+  const signal = externalSignal || activeAirDataController.signal;
+
+  const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${validLat}&longitude=${validLon}&current=us_aqi,european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide,sulphur_dioxide&hourly=us_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,carbon_monoxide&past_days=1&forecast_days=2&timezone=${encodeURIComponent(
     timezone || "auto"
   )}`;
 
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Air Quality API error: ${res.status} ${res.statusText}`);
-  }
+  try {
+    const res = await fetch(url, { signal });
+    if (!res.ok) {
+      throw new Error(`Air Quality API error: ${res.status} ${res.statusText}`);
+    }
 
-  const json = await res.json();
-  const current = json.current || {};
-  const currentUnits = json.current_units || {};
-  const hourly = json.hourly || {};
+    const json = await res.json();
+    const current = json.current || {};
+    const currentUnits = json.current_units || {};
+    const hourly = json.hourly || {};
 
-  const nowIso = current.time || new Date().toISOString();
-  const timeArray = hourly.time || [];
-  
-  let currentIndex = 0;
-  if (timeArray.length > 0) {
-    const nowTime = new Date(nowIso).getTime();
-    let minDiff = Infinity;
-    timeArray.forEach((t, i) => {
-      const diff = Math.abs(new Date(t).getTime() - nowTime);
-      if (diff < minDiff) {
-        minDiff = diff;
-        currentIndex = i;
-      }
-    });
-  }
-
-  const startIndex = Math.max(0, currentIndex - 12);
-  const endIndex = Math.min(timeArray.length, currentIndex + 13);
-
-  const trendData = [];
-  for (let i = startIndex; i < endIndex; i++) {
-    const rawTime = timeArray[i];
-    const dateObj = new Date(rawTime);
-    const hourFormatted = dateObj.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      hour12: true,
-    });
+    const nowIso = current.time || new Date().toISOString();
+    const timeArray = hourly.time || [];
     
-    const isCurrent = i === currentIndex;
+    let currentIndex = 0;
+    if (timeArray.length > 0) {
+      const nowTime = new Date(nowIso).getTime();
+      let minDiff = Infinity;
+      timeArray.forEach((t, i) => {
+        const diff = Math.abs(new Date(t).getTime() - nowTime);
+        if (diff < minDiff) {
+          minDiff = diff;
+          currentIndex = i;
+        }
+      });
+    }
 
-    trendData.push({
-      rawTime,
-      time: hourFormatted,
-      isCurrent,
-      us_aqi: hourly.us_aqi ? hourly.us_aqi[i] : null,
-      pm2_5: hourly.pm2_5 ? Math.round(hourly.pm2_5[i] * 10) / 10 : null,
-      pm10: hourly.pm10 ? Math.round(hourly.pm10[i] * 10) / 10 : null,
-      nitrogen_dioxide: hourly.nitrogen_dioxide ? Math.round(hourly.nitrogen_dioxide[i] * 10) / 10 : null,
-      ozone: hourly.ozone ? Math.round(hourly.ozone[i] * 10) / 10 : null,
-      carbon_monoxide: hourly.carbon_monoxide ? Math.round(hourly.carbon_monoxide[i]) : null,
-    });
+    const startIndex = Math.max(0, currentIndex - 12);
+    const endIndex = Math.min(timeArray.length, currentIndex + 13);
+
+    const trendData = [];
+    for (let i = startIndex; i < endIndex; i++) {
+      const rawTime = timeArray[i];
+      const dateObj = new Date(rawTime);
+      const hourFormatted = dateObj.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        hour12: true,
+      });
+      
+      const isCurrent = i === currentIndex;
+
+      trendData.push({
+        rawTime,
+        time: hourFormatted,
+        isCurrent,
+        us_aqi: hourly.us_aqi ? hourly.us_aqi[i] : null,
+        pm2_5: hourly.pm2_5 ? Math.round(hourly.pm2_5[i] * 10) / 10 : null,
+        pm10: hourly.pm10 ? Math.round(hourly.pm10[i] * 10) / 10 : null,
+        nitrogen_dioxide: hourly.nitrogen_dioxide ? Math.round(hourly.nitrogen_dioxide[i] * 10) / 10 : null,
+        ozone: hourly.ozone ? Math.round(hourly.ozone[i] * 10) / 10 : null,
+        carbon_monoxide: hourly.carbon_monoxide ? Math.round(hourly.carbon_monoxide[i]) : null,
+      });
+    }
+
+    return {
+      raw: json,
+      timestamp: current.time || new Date().toISOString(),
+      metrics: {
+        us_aqi: current.us_aqi ?? (trendData.find(d => d.isCurrent)?.us_aqi ?? 0),
+        european_aqi: current.european_aqi ?? null,
+        pm2_5: current.pm2_5 ?? 0,
+        pm10: current.pm10 ?? 0,
+        nitrogen_dioxide: current.nitrogen_dioxide ?? 0,
+        ozone: current.ozone ?? 0,
+        carbon_monoxide: current.carbon_monoxide ?? 0,
+        sulphur_dioxide: current.sulphur_dioxide ?? 0,
+      },
+      units: currentUnits,
+      trends: trendData,
+      elevation: json.elevation,
+      latitude: json.latitude,
+      longitude: json.longitude,
+    };
+  } catch (err) {
+    if (err.name === "AbortError") {
+      return null;
+    }
+    throw err;
+  } finally {
+    if (activeAirDataController?.signal === signal) {
+      activeAirDataController = null;
+    }
   }
-
-  return {
-    raw: json,
-    timestamp: current.time || new Date().toISOString(),
-    metrics: {
-      us_aqi: current.us_aqi ?? (trendData.find(d => d.isCurrent)?.us_aqi ?? 0),
-      european_aqi: current.european_aqi ?? null,
-      pm2_5: current.pm2_5 ?? 0,
-      pm10: current.pm10 ?? 0,
-      nitrogen_dioxide: current.nitrogen_dioxide ?? 0,
-      ozone: current.ozone ?? 0,
-      carbon_monoxide: current.carbon_monoxide ?? 0,
-      sulphur_dioxide: current.sulphur_dioxide ?? 0,
-    },
-    units: currentUnits,
-    trends: trendData,
-    elevation: json.elevation,
-    latitude: json.latitude,
-    longitude: json.longitude,
-  };
 }

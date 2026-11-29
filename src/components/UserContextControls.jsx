@@ -66,7 +66,7 @@ export default function UserContextControls({
       </div>
 
       {/* 4 Health Profile buttons */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="group" aria-label="Select Health Profile">
         {HEALTH_PROFILES.map((profile) => {
           const Icon = profile.icon;
           const isSelected = selectedProfile === profile.id;
@@ -74,6 +74,9 @@ export default function UserContextControls({
             <button
               key={profile.id}
               type="button"
+              role="button"
+              aria-pressed={isSelected}
+              aria-label={`Select health profile: ${profile.label} (${profile.subtitle})`}
               onClick={() => onSelectProfile(profile.id)}
               className={`p-2.5 rounded-2xl border text-left transition-all flex flex-col justify-between ${
                 isSelected
@@ -122,6 +125,7 @@ export default function UserContextControls({
               value={activity}
               onChange={(e) => onActivityChange(e.target.value)}
               placeholder="e.g. Morning jog at 7 AM, Two-wheeler commute..."
+              aria-label="Planned outdoor activity or commute route"
               className="w-full pl-9 pr-3 py-2 bg-sage-50/70 border border-emerald-100 rounded-xl text-xs text-forest-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-500 transition-all"
             />
           </div>
@@ -129,6 +133,7 @@ export default function UserContextControls({
             type="button"
             onClick={onApplyContext}
             disabled={isGeneratingAi}
+            aria-label="Assess air quality risk with Gemini AI"
             className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 disabled:opacity-50 whitespace-nowrap"
           >
             <Sparkles className={`w-3 h-3 ${isGeneratingAi ? "animate-spin" : ""}`} />
@@ -137,13 +142,14 @@ export default function UserContextControls({
         </div>
 
         {/* Quick presets */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" role="group" aria-label="Activity presets">
           <span className="text-[10px] text-forest-500 mr-0.5 whitespace-nowrap">Presets:</span>
           {ACTIVITY_PRESETS.map((preset) => (
             <button
               key={preset}
               type="button"
               onClick={() => onActivityChange(preset)}
+              aria-label={`Select preset activity: ${preset}`}
               className={`text-[11px] px-2 py-0.5 rounded-lg border transition-all whitespace-nowrap ${
                 activity === preset
                   ? "bg-emerald-100 text-emerald-900 border-emerald-300 font-semibold"

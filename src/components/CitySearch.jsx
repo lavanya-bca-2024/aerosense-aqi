@@ -104,6 +104,11 @@ export default function CitySearch({ selectedCity, onSelectCity }) {
               if (results.length > 0) setIsOpen(true);
             }}
             placeholder="Search any Indian or global city (e.g. Bengaluru, Delhi, Pune, London)..."
+            aria-label="Search city name for air quality data"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={isOpen && results.length > 0}
+            aria-controls="city-search-results"
             className="w-full pl-10 pr-10 py-2.5 bg-white border border-emerald-200 rounded-2xl text-sm text-forest-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-500 shadow-soft transition-all"
           />
           {query ? (
@@ -114,6 +119,7 @@ export default function CitySearch({ selectedCity, onSelectCity }) {
                 setResults([]);
                 setIsOpen(false);
               }}
+              aria-label="Clear search input"
               className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-forest-900"
             >
               <X className="w-4 h-4" />
@@ -126,11 +132,19 @@ export default function CitySearch({ selectedCity, onSelectCity }) {
 
           {/* Search Results Dropdown */}
           {isOpen && results.length > 0 && (
-            <div className="absolute z-50 left-0 right-0 mt-1.5 bg-white border border-emerald-200 rounded-2xl shadow-soft-xl max-h-72 overflow-y-auto divide-y divide-emerald-50">
+            <div 
+              id="city-search-results"
+              role="listbox"
+              aria-label="City search suggestions"
+              className="absolute z-50 left-0 right-0 mt-1.5 bg-white border border-emerald-200 rounded-2xl shadow-soft-xl max-h-72 overflow-y-auto divide-y divide-emerald-50"
+            >
               {results.map((item) => (
                 <button
                   key={item.id}
                   type="button"
+                  role="option"
+                  aria-selected="false"
+                  aria-label={`Select ${item.name}, ${item.country}`}
                   onClick={() => handleSelect(item)}
                   className="w-full text-left px-4 py-2.5 hover:bg-emerald-50/70 transition-colors flex items-center justify-between group"
                 >
@@ -164,6 +178,7 @@ export default function CitySearch({ selectedCity, onSelectCity }) {
           type="button"
           onClick={handleUseMyLocation}
           disabled={isLocating}
+          aria-label="Use my current GPS location to detect air quality"
           className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs flex items-center gap-1.5 transition-all shadow-xs hover:border-emerald-300 disabled:opacity-50 shrink-0"
           title="Detect and view air quality at your current location"
         >
@@ -181,14 +196,18 @@ export default function CitySearch({ selectedCity, onSelectCity }) {
 
       {/* Geolocation error feedback if any */}
       {locationError && (
-        <div className="text-[11px] text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 flex items-center gap-1.5">
+        <div 
+          role="alert"
+          aria-live="polite"
+          className="text-[11px] text-amber-700 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 flex items-center gap-1.5"
+        >
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{locationError}</span>
         </div>
       )}
 
       {/* Popular Indian Cities Quick Select */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none" role="group" aria-label="Popular Indian cities">
         <span className="text-xs font-semibold text-forest-600 whitespace-nowrap flex items-center gap-1 mr-1">
           <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
           Popular:
@@ -200,6 +219,8 @@ export default function CitySearch({ selectedCity, onSelectCity }) {
               key={c.name}
               type="button"
               onClick={() => onSelectCity(c)}
+              aria-label={`View air quality for ${c.name}`}
+              aria-pressed={isCurrent}
               className={`text-xs px-2.5 py-1 rounded-xl border transition-all duration-200 whitespace-nowrap font-medium flex items-center gap-1 ${
                 isCurrent
                   ? "bg-emerald-600 text-white border-emerald-700 shadow-sm font-bold"

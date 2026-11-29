@@ -72,6 +72,7 @@ export default function AqiHeroCard({
               type="button"
               onClick={onRefresh}
               disabled={isRefreshing}
+              aria-label="Refresh live air quality data"
               className="p-1 rounded-lg text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 transition-colors"
               title="Refresh live data"
             >
@@ -81,7 +82,12 @@ export default function AqiHeroCard({
         </div>
 
         {/* Middle: Prominent AQI Score & Dynamic Category Badge */}
-        <div className="flex items-end justify-between gap-4 py-1">
+        <div 
+          className="flex items-end justify-between gap-4 py-1"
+          role="status"
+          aria-live="polite"
+          aria-label={`Current air quality in ${city.name}: AQI ${aqi}, classified as ${category.label}, CPCB ${category.cpcbCategory}`}
+        >
           <div>
             <div className="text-[11px] uppercase font-bold tracking-wider text-forest-500 mb-0.5">
               Current Air Quality Index
@@ -116,7 +122,14 @@ export default function AqiHeroCard({
         </div>
 
         {/* Visual Progress Bar */}
-        <div className="space-y-1">
+        <div 
+          className="space-y-1"
+          role="progressbar"
+          aria-valuenow={aqi}
+          aria-valuemin={0}
+          aria-valuemax={300}
+          aria-label="Air Quality Index Scale"
+        >
           <div className="h-2 w-full bg-sage-100 rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-1000 ease-out"

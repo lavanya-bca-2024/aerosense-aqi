@@ -184,6 +184,9 @@ export default function BreezyChatbot({
           <button
             type="button"
             onClick={() => setIsOpen(true)}
+            aria-label="Open Breezy Gemini Air Assistant chat"
+            aria-expanded={isOpen}
+            aria-haspopup="dialog"
             className="group flex items-center gap-2.5 pl-3 pr-4 py-2 bg-white/95 hover:bg-emerald-50 border border-emerald-300 rounded-full shadow-breezy transition-all duration-300 hover:scale-105 backdrop-blur-md"
             title="Chat with Breezy • Air Assistant"
           >
@@ -201,7 +204,11 @@ export default function BreezyChatbot({
 
       {/* Floating Chat Popup Window */}
       {isOpen && (
-        <div className="fixed bottom-6 right-6 z-50 w-88 sm:w-96 max-w-[calc(100vw-2rem)] h-[460px] bg-white rounded-3xl border border-emerald-200 shadow-soft-xl flex flex-col overflow-hidden animate-popupIn">
+        <div 
+          role="dialog"
+          aria-label="Breezy Air Assistant Chat"
+          className="fixed bottom-6 right-6 z-50 w-88 sm:w-96 max-w-[calc(100vw-2rem)] h-[460px] bg-white rounded-3xl border border-emerald-200 shadow-soft-xl flex flex-col overflow-hidden animate-popupIn"
+        >
           {/* Header */}
           <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 p-3.5 text-white flex items-center justify-between shadow-xs">
             <div className="flex items-center gap-2.5">
@@ -227,6 +234,7 @@ export default function BreezyChatbot({
                 <button
                   type="button"
                   onClick={onOpenApiKeyModal}
+                  aria-label="Configure Gemini API Key"
                   className="p-1 rounded-lg hover:bg-white/20 text-emerald-100 hover:text-white transition-colors"
                   title="Configure API Key"
                 >
@@ -236,6 +244,7 @@ export default function BreezyChatbot({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
+                aria-label="Close chat window"
                 className="p-1 rounded-lg hover:bg-white/20 text-emerald-100 hover:text-white transition-colors"
                 title="Close chat window"
               >
@@ -261,7 +270,13 @@ export default function BreezyChatbot({
           )}
 
           {/* Messages Area */}
-          <div className="flex-1 p-3.5 overflow-y-auto space-y-2.5 bg-[#F6FAF7]">
+          <div 
+            className="flex-1 p-3.5 overflow-y-auto space-y-2.5 bg-[#F6FAF7]"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            aria-label="Breezy chat messages"
+          >
             {messages.map((msg, index) => {
               const isUser = msg.role === "user";
               return (
@@ -296,13 +311,14 @@ export default function BreezyChatbot({
           </div>
 
           {/* Quick Questions Chips */}
-          <div className="px-3 py-1.5 bg-white border-t border-emerald-50 flex items-center gap-1 overflow-x-auto scrollbar-none">
+          <div className="px-3 py-1.5 bg-white border-t border-emerald-50 flex items-center gap-1 overflow-x-auto scrollbar-none" role="group" aria-label="Suggested questions">
             {sampleQuestions.map((q, i) => (
               <button
                 key={i}
                 type="button"
                 onClick={() => handleSend(q)}
                 disabled={isSending}
+                aria-label={`Ask question: ${q}`}
                 className="text-[10px] px-2.5 py-1 rounded-xl bg-sage-50 hover:bg-emerald-50 text-forest-700 hover:text-emerald-900 border border-emerald-100 whitespace-nowrap transition-colors font-medium"
               >
                 {q}
@@ -323,12 +339,14 @@ export default function BreezyChatbot({
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Ask Breezy anything..."
+              aria-label="Type your message to Breezy"
               disabled={isSending}
               className="flex-1 px-3 py-1.5 bg-sage-50/70 border border-emerald-100 rounded-xl text-xs text-forest-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 focus:border-emerald-500 transition-all"
             />
             <button
               type="submit"
               disabled={!inputText.trim() || isSending}
+              aria-label="Send message to Breezy"
               className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all shadow-xs disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
               title="Send to Breezy"
             >
