@@ -109,3 +109,16 @@ npm run dev
 ```bash
 npm run build
 ```
+
+## 🎯 Chosen Vertical & Assumptions Made
+- **Chosen Vertical:** Smart Urban Health & Environmental Assistant (Indian Cities).
+- **Approach & Logic:** Combines live Open-Meteo atmospheric pollutant telemetry with user-selected vulnerability profiles (`General Public`, `Asthma / Sensitive`, `Outdoor Runner`, `Elderly / Kids`) and planned outdoor activities, passing structured environmental context to Google Gemini to generate risk verdicts, mask/timing/indoor tips, and interactive follow-up Q&As via **Breezy**.
+- **How the Solution Works:**
+  1. **Location & Telemetry:** Resolves user city or GPS coordinates via Open-Meteo Geocoding / Nominatim and fetches live pollutant concentrations (`US AQI`, `PM2.5`, `PM10`, `NO₂`, `O₃`, `CO`, `SO₂`) plus 24-hour hourly trends.
+  2. **Adaptive Visual Atmosphere:** Dynamically transitions the UI background and ambient particles based on live AQI thresholds (botanical green with drifting leaves for `AQI ≤ 100`, golden-amber for `101–150`, and coral smog for `> 150`).
+  3. **Context-Aware GenAI Reasoning:** Feeds live metrics and user context into a cascading Gemini model client (`gemini-3.5-flash-lite` → `gemini-2.5-flash-lite` → `gemini-2.5-flash`) to deliver concise risk verdicts, 3 tailored actions, and conversational follow-ups in **Breezy**.
+- **Assumptions Made:**
+  - Real-time pollutant data is sourced from Open-Meteo's global atmospheric models when local CPCB ground station feeds are unavailable.
+  - AI risk verdicts (`Safe`, `Caution`, `Avoid`) provide general informational lifestyle guidance and do not substitute clinical medical advice.
+  - For static edge deployment on Vercel, the Gemini API key is supplied via environment variables (`VITE_GEMINI_API_KEY`) or ad-hoc client-side storage.
+
