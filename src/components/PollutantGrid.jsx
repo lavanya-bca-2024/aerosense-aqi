@@ -5,8 +5,7 @@ import {
   Truck, 
   Sun, 
   Wind, 
-  ChevronDown,
-  Layers
+  ChevronDown
 } from "lucide-react";
 import { POLLUTANT_INFO, getPollutantSeverity } from "../utils/aqiUtils";
 

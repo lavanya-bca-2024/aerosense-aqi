@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Search, MapPin, X, Loader2, Sparkles, Navigation, LocateFixed, AlertCircle } from "lucide-react";
+import { Search, MapPin, X, Loader2, Sparkles, LocateFixed, AlertCircle } from "lucide-react";
 import { searchCities, reverseGeocode, POPULAR_INDIAN_CITIES, DEFAULT_CITY } from "../services/openMeteo";
 
 export default function CitySearch({ selectedCity, onSelectCity }) {

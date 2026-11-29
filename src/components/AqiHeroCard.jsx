@@ -4,8 +4,7 @@ import {
   MapPin, 
   RefreshCw,
   Flame,
-  Wind,
-  ShieldCheck
+  Wind
 } from "lucide-react";
 import { getAqiCategory, POLLUTANT_INFO } from "../utils/aqiUtils";
 

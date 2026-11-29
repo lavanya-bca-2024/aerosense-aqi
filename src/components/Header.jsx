@@ -1,6 +1,6 @@
 import React from "react";
-import { Wind, Key, CheckCircle2, ShieldCheck } from "lucide-react";
-import { getApiKeySource, hasGeminiApiKey } from "../services/gemini";
+import { Key } from "lucide-react";
+import { hasGeminiApiKey } from "../services/gemini";
 
 export default function Header({ onOpenApiKeyModal }) {
   const isKeyReady = hasGeminiApiKey();

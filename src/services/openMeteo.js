@@ -4,6 +4,11 @@
  * Includes AbortController request cancellation and input sanitization
  */
 
+/**
+ * List of prominent Indian metropolitan and tier-1 hubs for quick one-click selection.
+ * Preconfigured with exact decimal coordinates and administrative tags.
+ * @type {Array<{name: string, admin1: string, country: string, latitude: number, longitude: number, tag: string}>}
+ */
 export const POPULAR_INDIAN_CITIES = [
   {
     name: "Bengaluru",
@@ -87,6 +92,10 @@ export const POPULAR_INDIAN_CITIES = [
   }
 ];
 
+/**
+ * Default fallback city (Bengaluru, Karnataka) loaded on initial startup.
+ * @type {typeof POPULAR_INDIAN_CITIES[0]}
+ */
 export const DEFAULT_CITY = POPULAR_INDIAN_CITIES[0]; // Bengaluru
 
 // Internal AbortControllers for managing in-flight requests cleanly
@@ -95,7 +104,12 @@ let activeAirDataController = null;
 let activeGeocodeController = null;
 
 /**
- * Sanitizes input strings by trimming, stripping control characters, and capping length
+ * Sanitizes search and text queries by stripping non-printable control characters,
+ * trimming leading/trailing whitespace, and capping maximum string length.
+ *
+ * @param {string} input - Raw user query or string.
+ * @param {number} [maxLength=100] - Upper bound on character length.
+ * @returns {string} Sanitized text string.
  */
 export function sanitizeInput(input, maxLength = 100) {
   if (typeof input !== "string") return "";
@@ -106,16 +120,25 @@ export function sanitizeInput(input, maxLength = 100) {
 }
 
 /**
- * Validates and clamps coordinate numbers
+ * Validates coordinate numbers ensuring they are finite and strictly within geographic bounds
  */
 function sanitizeCoordinate(coord, min, max) {
+  if (coord === null || coord === undefined || typeof coord === "boolean" || coord === "") {
+    return null;
+  }
   const num = Number(coord);
-  if (isNaN(num)) return null;
-  return Math.max(min, Math.min(max, num));
+  if (!Number.isFinite(num)) return null;
+  if (num < min || num > max) return null;
+  return num;
 }
 
 /**
- * Search cities using Open-Meteo Geocoding API with AbortController cancellation
+ * Searches global cities using the Open-Meteo Geocoding API with automatic
+ * AbortController cancellation so rapid typing cancels older in-flight requests.
+ *
+ * @param {string} query - City search query text.
+ * @param {AbortSignal} [externalSignal=null] - Optional external AbortSignal.
+ * @returns {Promise<Array<Object>>} Formatted city objects prioritized for Indian results.
  */
 export async function searchCities(query, externalSignal = null) {
   const cleanQuery = sanitizeInput(query, 80);
@@ -170,7 +193,14 @@ export async function searchCities(query, externalSignal = null) {
 }
 
 /**
- * Reverse geocode latitude and longitude with request cancellation
+ * Reverse geocodes latitude and longitude into an administrative city/district name
+ * via OpenStreetMap Nominatim with graceful fallback and AbortController cancellation.
+ *
+ * @param {number} latitude - Geographic latitude (-90 to 90).
+ * @param {number} longitude - Geographic longitude (-180 to 180).
+ * @param {AbortSignal} [externalSignal=null] - Optional external AbortSignal.
+ * @returns {Promise<Object>} Resolved location metadata object.
+ * @throws {Error} If coordinates are invalid or outside geographic limits.
  */
 export async function reverseGeocode(latitude, longitude, externalSignal = null) {
   const validLat = sanitizeCoordinate(latitude, -90, 90);
@@ -234,7 +264,15 @@ export async function reverseGeocode(latitude, longitude, externalSignal = null)
 }
 
 /**
- * Fetch Live Air Quality data and 24-hour trends with AbortController cancellation
+ * Fetches real-time air quality metrics and 24-hour historical trends for a coordinate pair
+ * from Open-Meteo with automatic cancellation of superseded in-flight requests.
+ *
+ * @param {number} latitude - Geographic latitude (-90 to 90).
+ * @param {number} longitude - Geographic longitude (-180 to 180).
+ * @param {string} [timezone="auto"] - Target IANA timezone identifier.
+ * @param {AbortSignal} [externalSignal=null] - Optional external AbortSignal.
+ * @returns {Promise<{current: Object, hourly: Array<Object>}>} Live metrics and chronological history.
+ * @throws {Error} If coordinates are out of bounds or network response fails.
  */
 export async function fetchAirQualityData(latitude, longitude, timezone = "auto", externalSignal = null) {
   const validLat = sanitizeCoordinate(latitude, -90, 90);

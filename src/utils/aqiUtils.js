@@ -96,6 +96,14 @@ export const AQI_LEVELS = [
   },
 ];
 
+/**
+ * Resolves the matching AQI classification tier and visual theme object for any numeric AQI score.
+ * Evaluates against official US EPA ranges and Indian CPCB NAAQS categories.
+ * Gracefully defaults to AQI_LEVELS[0] (Good) for null, undefined, or NaN inputs.
+ *
+ * @param {number|null|undefined} aqiValue - Raw AQI value (0 to 500+).
+ * @returns {typeof AQI_LEVELS[0]} Complete category metadata object including label, color, badges, and health advice.
+ */
 export function getAqiCategory(aqiValue) {
   if (aqiValue == null || isNaN(aqiValue)) {
     return AQI_LEVELS[0];
@@ -109,6 +117,11 @@ export function getAqiCategory(aqiValue) {
   return AQI_LEVELS[AQI_LEVELS.length - 1];
 }
 
+/**
+ * Health benchmarks, safe exposure thresholds, and educational metadata for core air pollutants.
+ * Aligned with WHO 24-hour guidelines and Indian National Ambient Air Quality Standards (NAAQS).
+ * @type {Record<string, {name: string, fullName: string, unit: string, whoSafeLimit: number, indianLimit: number, description: string, sources: string, impact: string}>}
+ */
 export const POLLUTANT_INFO = {
   pm2_5: {
     name: "PM2.5",
@@ -172,6 +185,14 @@ export const POLLUTANT_INFO = {
   }
 };
 
+/**
+ * Evaluates the real-time severity level of a specific pollutant against WHO safe limits
+ * and Indian NAAQS statutory thresholds.
+ *
+ * @param {string} pollutantKey - Key identifier matching POLLUTANT_INFO (e.g. "pm2_5", "pm10", "nitrogen_dioxide").
+ * @param {number|null|undefined} value - Current atmospheric concentration.
+ * @returns {{level: string, label?: string, color: string, badge: string}} Visual styling and evaluation object.
+ */
 export function getPollutantSeverity(pollutantKey, value) {
   const info = POLLUTANT_INFO[pollutantKey];
   if (!info || value == null) return { level: "normal", color: "text-slate-600", badge: "bg-slate-100 text-slate-700 border-slate-200" };

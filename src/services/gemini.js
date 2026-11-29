@@ -1,7 +1,13 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const STORAGE_KEY = "aerosense_gemini_api_key";
-const FALLBACK_MODELS = [
+
+/**
+ * Ordered list of active Google Gemini model endpoints for cascading fallback.
+ * Automatically tries next model if a preview or quota limit is reached.
+ * @type {string[]}
+ */
+export const FALLBACK_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-2.5-flash-lite",
   "gemini-2.5-flash",
@@ -9,7 +15,12 @@ const FALLBACK_MODELS = [
 ];
 
 /**
- * Sanitizes text strings before injecting into LLM prompts
+ * Sanitizes user-provided text before injecting into Gemini prompts.
+ * Strips non-printable control characters, trims whitespace, and caps length.
+ *
+ * @param {string} input - Raw text string from user input or component props.
+ * @param {number} [maxLength=200] - Maximum allowed string length.
+ * @returns {string} Clean, sanitized string safe for LLM context.
  */
 export function sanitizeTextInput(input, maxLength = 200) {
   if (typeof input !== "string") return "";
@@ -20,24 +31,34 @@ export function sanitizeTextInput(input, maxLength = 200) {
 }
 
 /**
- * Retrieves the Gemini API key from environment variable or localStorage fallback
+ * Retrieves the Gemini API key from environment variables (Vite or Node process)
+ * or localStorage fallback.
+ *
+ * @returns {string} The active Gemini API key or empty string if not configured.
  */
 export function getGeminiApiKey() {
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY;
+  const envKey = (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) ||
+                 (typeof process !== "undefined" && process.env?.VITE_GEMINI_API_KEY);
   if (envKey && envKey.trim() !== "" && envKey !== "your_gemini_api_key_here") {
     return envKey.trim();
   }
-  const localKey = localStorage.getItem(STORAGE_KEY);
-  if (localKey && localKey.trim() !== "") {
-    return localKey.trim();
+  if (typeof localStorage !== "undefined") {
+    const localKey = localStorage.getItem(STORAGE_KEY);
+    if (localKey && localKey.trim() !== "") {
+      return localKey.trim();
+    }
   }
   return "";
 }
 
 /**
- * Persists user-provided fallback key in localStorage
+ * Persists user-provided fallback Gemini key in browser localStorage.
+ * Removes key if an empty string or null is passed.
+ *
+ * @param {string|null} key - User's Gemini API key string.
  */
 export function setGeminiApiKey(key) {
+  if (typeof localStorage === "undefined") return;
   if (key && key.trim()) {
     localStorage.setItem(STORAGE_KEY, key.trim());
   } else {
@@ -46,7 +67,9 @@ export function setGeminiApiKey(key) {
 }
 
 /**
- * Checks whether an API key is currently available
+ * Checks whether a valid Gemini API key is currently available for inference.
+ *
+ * @returns {boolean} True if a key with valid minimum length is present.
  */
 export function hasGeminiApiKey() {
   const key = getGeminiApiKey();
@@ -54,16 +77,21 @@ export function hasGeminiApiKey() {
 }
 
 /**
- * Checks source of the API key ("env" | "local" | "none")
+ * Identifies the configuration source of the active Gemini API key.
+ *
+ * @returns {"env" | "local" | "none"} Configuration origin.
  */
 export function getApiKeySource() {
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY;
+  const envKey = (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) ||
+                 (typeof process !== "undefined" && process.env?.VITE_GEMINI_API_KEY);
   if (envKey && envKey.trim() !== "" && envKey !== "your_gemini_api_key_here") {
     return "env";
   }
-  const localKey = localStorage.getItem(STORAGE_KEY);
-  if (localKey && localKey.trim() !== "") {
-    return "local";
+  if (typeof localStorage !== "undefined") {
+    const localKey = localStorage.getItem(STORAGE_KEY);
+    if (localKey && localKey.trim() !== "") {
+      return "local";
+    }
   }
   return "none";
 }
@@ -111,9 +139,18 @@ function setCachedAdvice(cacheKey, data) {
 }
 
 /**
- * Generates punchy, ultra-concise AI Advisor recommendations
- * With automatic model fallback across current active models:
- * ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.1-flash-lite-preview']
+ * Generates punchy, ultra-concise AI Advisor health recommendations using Google Gemini.
+ * Employs automatic model cascading across active models:
+ * ('gemini-3.5-flash-lite' -> 'gemini-2.5-flash-lite' -> 'gemini-2.5-flash' -> 'gemini-3.1-flash-lite-preview').
+ * Results are cached in sessionStorage for 10 minutes to conserve free-tier API quotas.
+ *
+ * @param {Object} params - Context parameter object.
+ * @param {Object} params.city - Selected city object { name, country, latitude, longitude }.
+ * @param {Object} params.currentData - Current air quality payload with metrics.
+ * @param {string} params.healthProfile - Vulnerability profile ("General Public" | "Asthma / Sensitive" | etc.).
+ * @param {string} params.activity - Planned outdoor activity description.
+ * @returns {Promise<Object>} Structured JSON advice containing verdict, verdictReason, tips, and contextualInsight.
+ * @throws {Error} If all Gemini fallback models fail or API key is absent.
  */
 export async function generateAirQualityAdvice({
   city,
@@ -212,8 +249,19 @@ JSON Schema:
 }
 
 /**
- * Conducts warm, casual, ultra-short follow-up chat with Breezy
- * Cascades through active fallback models with sanitized user input
+ * Conducts warm, casual, ultra-short follow-up chat with the Breezy AI assistant.
+ * Filters conversation history to strictly begin with a user turn, injects live
+ * environmental metrics via systemInstruction, and cascades across fallback models.
+ *
+ * @param {Object} params - Chat parameters.
+ * @param {Array<Object>} [params.chatHistory=[]] - Previous conversation messages [{ role, content }].
+ * @param {string} params.userMessage - User's current query string.
+ * @param {Object} params.city - Selected city object.
+ * @param {Object} params.currentData - Current air metrics object.
+ * @param {string} params.healthProfile - User's health category.
+ * @param {string} params.activity - Planned activity or routine.
+ * @returns {Promise<string>} Concise 1-2 sentence response from Breezy.
+ * @throws {Error} If userMessage is empty or inference fails on all fallback models.
  */
 export async function sendFollowUpChatMessage({
   chatHistory = [],

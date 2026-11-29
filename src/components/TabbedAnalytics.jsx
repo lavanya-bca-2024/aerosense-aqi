@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { TrendingUp, Layers, Wind, Sparkles } from "lucide-react";
+import { TrendingUp, Layers } from "lucide-react";
 import TrendChart from "./TrendChart";
 import PollutantGrid from "./PollutantGrid";
 

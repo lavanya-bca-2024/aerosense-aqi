@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from "recharts";
-import { TrendingUp, Clock, AlertCircle } from "lucide-react";
+import { Clock } from "lucide-react";
 
 export default function TrendChart({ currentData }) {
   const trends = currentData?.trends || [];
